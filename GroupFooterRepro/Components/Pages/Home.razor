@@ -1,0 +1,92 @@
+@page "/"
+@rendermode @(new InteractiveServerRenderMode())
+
+<h2>SfGrid — AllowGrouping + GridAggregates + GroupFooterTemplate crash (v33.2.4)</h2>
+
+<p>
+    <strong>Expected (v32.x.x):</strong> Grid renders; group footer rows show per-group subtotals.<br />
+    <strong>Actual (v33.2.4):</strong> Blazor circuit terminates immediately on render with
+    <code>RuntimeBinderException: 'object' does not contain a definition for 'Key'</code>
+    thrown inside <code>GridRowBase&lt;T&gt;.BuildAggregateContext</code>.
+    The browser shows "An unhandled error has occurred. Reload."
+</p>
+
+<p>
+    The crash requires <strong>all three</strong> of the following to be present on the same grid:
+</p>
+<ul>
+    <li><code>AllowGrouping="true"</code></li>
+    <li>At least one pre-grouped column in <code>&lt;GridGroupSettings Columns="..."&gt;</code></li>
+    <li>A <code>&lt;GroupFooterTemplate&gt;</code> inside <code>&lt;GridAggregates&gt;</code></li>
+</ul>
+
+<p>Removing any one of the three resolves the crash. Downgrading to 32.2.8 resolves the crash.</p>
+
+<hr />
+
+<!--
+    REPRO GRID
+    The grid below reliably crashes the Blazor circuit on v33.2.4.
+    The data is intentionally minimal — 5 rows, 2 columns, one group.
+-->
+<SfGrid DataSource="@_items" AllowGrouping="true" AllowSorting="true">
+    <!--
+        Pre-group by Category so that group footer rows are rendered immediately.
+        The crash occurs as soon as BuildAggregateContext processes any group footer cell.
+    -->
+    <GridGroupSettings Columns="@(new[] { nameof(SaleItem.Category) })">
+    </GridGroupSettings>
+
+    <GridColumns>
+        <GridColumn Field="@nameof(SaleItem.Category)" HeaderText="Category" Width="160">
+        </GridColumn>
+        <GridColumn Field="@nameof(SaleItem.Amount)" HeaderText="Amount"
+                    Format="C2" Width="150" TextAlign="TextAlign.Right">
+        </GridColumn>
+    </GridColumns>
+
+    <GridAggregates>
+        <GridAggregate>
+            <GridAggregateColumns>
+                <GridAggregateColumn Field="@nameof(SaleItem.Amount)"
+                                     Type="AggregateType.Sum" Format="C2">
+
+                    <!-- FooterTemplate alone does NOT crash -->
+                    <FooterTemplate>
+                        @{
+                            var agg = context as AggregateTemplateContext;
+                        }
+                        <b>Grand total: @agg?.Sum</b>
+                    </FooterTemplate>
+
+                    <!--
+                        GroupFooterTemplate DOES crash in v33.2.4.
+                        Comment this block out to confirm the FooterTemplate above works fine.
+                        The exception fires inside BuildAggregateContext before this
+                        template body is ever evaluated.
+                    -->
+                    <GroupFooterTemplate>
+                        @{
+                            var agg = context as AggregateTemplateContext;
+                        }
+                        <b>Subtotal: @agg?.Sum</b>
+                    </GroupFooterTemplate>
+
+                </GridAggregateColumn>
+            </GridAggregateColumns>
+        </GridAggregate>
+    </GridAggregates>
+</SfGrid>
+
+@code {
+    private record SaleItem(string Category, decimal Amount);
+
+    private readonly List<SaleItem> _items =
+    [
+        new("Stocks",  5_000.00m),
+        new("Stocks", -1_200.00m),
+        new("Stocks",  3_400.00m),
+        new("Bonds",   2_300.00m),
+        new("Bonds",     800.00m),
+    ];
+}

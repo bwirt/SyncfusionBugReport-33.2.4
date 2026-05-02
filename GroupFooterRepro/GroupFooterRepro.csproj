@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>GroupFooterRepro</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      BUG REPRO: Syncfusion.Blazor.Grid 33.2.4
+      RuntimeBinderException: 'object' does not contain a definition for 'Key'
+      at GridRowBase`1.BuildAggregateContext when AllowGrouping + GridAggregates + GroupFooterTemplate.
+
+      Change version to 32.2.8 (or any 32.x) to confirm it works.
+      Change version to 33.2.4 to reproduce the crash.
+    -->
+    <PackageReference Include="Syncfusion.Blazor.Grid"   Version="33.2.4" />
+    <PackageReference Include="Syncfusion.Blazor.Themes" Version="33.2.4" />
+  </ItemGroup>
+
+</Project>
